@@ -1,0 +1,44 @@
+name: Starlink train alert
+
+on:
+  schedule:
+    # Toutes les 4 heures (UTC). Les notifications sont programmées à l'avance
+    # chez ntfy, donc les retards de GitHub Actions n'ont pas d'importance.
+    - cron: "17 */4 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "normal, dry-run (affiche sans notifier) ou test (notification de test)"
+        default: normal
+        type: choice
+        options: [normal, dry-run, test]
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Calcul des passages et programmation des notifications
+        env:
+          LAT: ${{ secrets.LAT }}
+          LON: ${{ secrets.LON }}
+          ALT_M: ${{ vars.ALT_M || '100' }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          NTFY_SERVER: ${{ vars.NTFY_SERVER || 'https://ntfy.sh' }}
+          LEAD_MIN: ${{ vars.LEAD_MIN || '15' }}
+          MIN_ELEV: ${{ vars.MIN_ELEV || '20' }}
+          MIN_SATS: ${{ vars.MIN_SATS || '5' }}
+          MAX_ALT_KM: ${{ vars.MAX_ALT_KM || '450' }}
+        run: |
+          case "${{ github.event.inputs.mode }}" in
+            dry-run) python starlink_train_alert.py --dry-run ;;
+            test)    python starlink_train_alert.py --test-notification ;;
+            *)       python starlink_train_alert.py ;;
+          esac

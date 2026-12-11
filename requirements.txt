@@ -1,0 +1,4 @@
+skyfield>=1.49
+skyfield-data>=6.0
+numpy
+requests
